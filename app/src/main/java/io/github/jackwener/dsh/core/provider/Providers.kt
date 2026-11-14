@@ -91,6 +91,7 @@ const val OPENCODE_SESSION_HEADER = "x-opencode-session"
 const val API_CHAT = "openai-chat-completions"
 /** OpenAI Responses API (#59): `POST {base}/responses`. */
 const val API_RESPONSES = "openai-responses"
+const val API_ANTHROPIC = "anthropic-messages"
 
 /**
  * The base URL as stored: trimmed, no trailing `/`, and without a pasted endpoint path
@@ -131,11 +132,14 @@ data class ProviderConfig(
      * one-way hash of the session id, the same for every request of a conversation (js patch 18).
      */
     val sessionHeader: String? = null,
-    /** Wire protocol: [API_CHAT] (default) or [API_RESPONSES] (#59); anything else reads as [API_CHAT]. */
+    /** Wire protocol; unknown values fall back to [API_CHAT]. */
     val api: String = API_CHAT,
 ) {
     /** The engine's `interfaceType` for this route. */
-    val interfaceType: String get() = if (api == API_RESPONSES) API_RESPONSES else API_CHAT
+    val interfaceType: String get() = when (api) {
+        API_RESPONSES, API_ANTHROPIC -> api
+        else -> API_CHAT
+    }
     /** `apiKeyEnv` the engine resolves per request; set in the `:engine` environment only. */
     val keyEnv: String get() = keyEnvOf(id)
     val secretName: String get() = "provider-$id"

@@ -254,11 +254,31 @@ fun probeResponsesBody(model: String, forceTool: Boolean): String = buildJsonObj
     if (forceTool) putJsonObject("tool_choice") { put("type", "function"); put("name", PROBE_TOOL) }
 }.toString()
 
-/** The probe's endpoint and body for [api] ([API_CHAT] or [API_RESPONSES]). */
+private fun probeAnthropicBody(model: String, forceTool: Boolean): String = buildJsonObject {
+    put("model", model)
+    put("stream", true)
+    put("max_tokens", 1024)
+    putJsonArray("messages") {
+        addJsonObject { put("role", "user"); put("content", "Call $PROBE_TOOL now.") }
+    }
+    putJsonArray("tools") {
+        addJsonObject {
+            put("name", PROBE_TOOL)
+            put("description", "Confirms that tool calls work. Takes no arguments.")
+            putJsonObject("input_schema") { put("type", "object"); putJsonObject("properties") {} }
+        }
+    }
+    if (forceTool) putJsonObject("tool_choice") { put("type", "tool"); put("name", PROBE_TOOL) }
+}.toString()
+
+/** The probe's endpoint and body for [api]. */
 fun probeRequest(baseUrl: String, model: String, forceTool: Boolean, api: String = API_CHAT): Pair<String, String> {
     val base = baseUrl.trim().trimEnd('/')
-    return if (api == API_RESPONSES) "$base/responses" to probeResponsesBody(model, forceTool)
-    else "$base/chat/completions" to probeBody(model, forceTool)
+    return when (api) {
+        API_RESPONSES -> "$base/responses" to probeResponsesBody(model, forceTool)
+        API_ANTHROPIC -> "$base/messages" to probeAnthropicBody(model, forceTool)
+        else -> "$base/chat/completions" to probeBody(model, forceTool)
+    }
 }
 
 /**
@@ -278,7 +298,10 @@ fun probeToolCall(baseUrl: String, key: String?, model: String, forceTool: Boole
         c.setRequestProperty("user-agent", HARNESS_USER_AGENT)
         // The provider's extra headers, session header and app User-Agent (appRequestHeaders), as the engine sends them.
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-        if (!key.isNullOrBlank()) c.setRequestProperty("authorization", "Bearer ${key.trim()}")
+        if (api == API_ANTHROPIC) {
+            c.setRequestProperty("anthropic-version", "2023-06-01")
+            if (!key.isNullOrBlank()) c.setRequestProperty("x-api-key", key.trim())
+        } else if (!key.isNullOrBlank()) c.setRequestProperty("authorization", "Bearer ${key.trim()}")
         c.outputStream.use { it.write(body.toByteArray()) }
         val code = c.responseCode
         if (code !in 200..299) {
@@ -313,6 +336,8 @@ fun readProbeAnswer(lines: Sequence<String>): VerifyFailure? {
             }
             "response.output_text.delta" -> (o["delta"] as? JsonPrimitive)?.content?.let { if (reply.length < 300) reply.append(it) }
         }
+        val blocks = listOfNotNull(o["content_block"]) + (o["content"] as? JsonArray).orEmpty()
+        if (blocks.any { ((it as? JsonObject)?.get("type") as? JsonPrimitive)?.content == "tool_use" }) return PASS
         val items = listOfNotNull(o["item"]) + (o["output"] as? JsonArray).orEmpty() + ((o["response"] as? JsonObject)?.get("output") as? JsonArray).orEmpty()
         if (items.any { ((it as? JsonObject)?.get("type") as? JsonPrimitive)?.content == "function_call" }) return PASS
         (o["choices"] as? JsonArray)?.forEach { ch ->

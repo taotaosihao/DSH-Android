@@ -130,6 +130,13 @@ class VoiceInput internal constructor(private val context: Context, private val 
             val heard = (state as? VoiceState.Listening)?.text.orEmpty()
             // The on-device model may lack the language (or fail outright): retry once with the service recognizer.
             if (onDevice && heard.isEmpty() && service != null && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) return listen(onDevice = false, service)
+            // Some system recognizers reject delegated recording but can record in their own activity.
+            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && heard.isEmpty() &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            ) {
+                destroyRecognizer()
+                if (launchActivity(recognizeIntent())) return
+            }
             dispatch(VoiceEvent.Error(VoiceMachine.errorOf(error)))
         }
     }

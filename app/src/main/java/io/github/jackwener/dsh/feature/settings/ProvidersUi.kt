@@ -64,6 +64,7 @@ import io.github.jackwener.dsh.core.provider.VerifyErrors
 import io.github.jackwener.dsh.core.provider.VerifyFailure
 import io.github.jackwener.dsh.core.provider.VerifyOutcome
 import io.github.jackwener.dsh.core.provider.API_CHAT
+import io.github.jackwener.dsh.core.provider.API_GOOGLE
 import io.github.jackwener.dsh.core.provider.API_RESPONSES
 import io.github.jackwener.dsh.core.provider.endpointKey
 import io.github.jackwener.dsh.core.provider.normalizeBaseUrl
@@ -272,8 +273,8 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
     // 测试: progress line while testing, then the result (ok = a model passed).
     var testing by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-    // Wire protocol (#59): Chat Completions or OpenAI Responses.
-    var api by rememberSaveable { mutableStateOf(existing?.api ?: API_CHAT) }
+    // Use the preset protocol for a new route; existing routes keep their saved protocol.
+    var api by rememberSaveable { mutableStateOf(existing?.api ?: preset.api) }
     // Models that passed the connection test (as saved, then per 测试) and the endpoint that holds for (endpointKey).
     val verified = remember { mutableStateListOf<String>().apply { addAll(existing?.verified.orEmpty()) } }
     var verifiedFor by remember { mutableStateOf(existing?.let { endpointKey(it.api, it.baseUrl, "") }) }
@@ -312,7 +313,7 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
         result = null
         baseUrl = normalizeBaseUrl(baseUrl)
         testing = context.getString(R.string.prov_testing_list)
-        val listing = vm.fetchModels(baseUrl, key, current, headerRows.toList(), sessionHeaderOrNull())
+        val listing = vm.fetchModels(baseUrl, key, current, headerRows.toList(), sessionHeaderOrNull(), api)
         listing.onSuccess(::applyListing)
         listing.exceptionOrNull()?.let { t ->
             val f = VerifyErrors.ofThrowable(t)
@@ -378,10 +379,11 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
             Text(stringResource(R.string.prov_base_url), style = DshType.xs13m, color = c.labelSecondary)
             DInput(baseUrl, { baseUrl = it.trim() }, placeholder = "https://…/v1", keyboardType = KeyboardType.Uri)
             Text(stringResource(R.string.prov_base_url_hint), style = DshType.xxs12, color = c.labelTertiary)
-            if (preset.responses || api == API_RESPONSES) {
+            if (preset.responses || api == API_RESPONSES || api == API_GOOGLE) {
                 Text(stringResource(R.string.prov_api), style = DshType.xs13m, color = c.labelSecondary)
-                Segmented(listOf("Chat Completions", "OpenAI Responses"), if (api == API_RESPONSES) 1 else 0,
-                    { api = if (it == 1) API_RESPONSES else API_CHAT }, compact = true)
+                val protocols = listOf(API_CHAT, API_RESPONSES, API_GOOGLE)
+                Segmented(listOf("Chat Completions", "Responses", "Google Vertex AI"), protocols.indexOf(api).coerceAtLeast(0),
+                    { api = protocols[it] }, compact = true)
                 Text(stringResource(R.string.prov_api_hint), style = DshType.xxs12, color = c.labelTertiary)
             }
             if (baseUrl.startsWith("http://", ignoreCase = true)) Text(stringResource(R.string.prov_http_warning), style = DshType.xxs12, color = c.error)
@@ -400,7 +402,7 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
                     baseUrl = normalizeBaseUrl(baseUrl)
                     fetchState = "busy"
                     scope.launch {
-                        vm.fetchModels(baseUrl, key, current, headerRows.toList(), sessionHeaderOrNull()).onSuccess(::applyListing).onFailure { t ->
+                        vm.fetchModels(baseUrl, key, current, headerRows.toList(), sessionHeaderOrNull(), api).onSuccess(::applyListing).onFailure { t ->
                             fetchOk = false
                             // Same wording as a failed chat turn (Stream.kt ErrorRow): cause, hint, raw detail.
                             fetchNet = NetDiagnose.ofException(t)

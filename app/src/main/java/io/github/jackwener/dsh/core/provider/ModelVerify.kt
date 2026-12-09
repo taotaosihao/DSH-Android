@@ -271,10 +271,35 @@ private fun probeAnthropicBody(model: String, forceTool: Boolean): String = buil
     if (forceTool) putJsonObject("tool_choice") { put("type", "tool"); put("name", PROBE_TOOL) }
 }.toString()
 
+/** Vertex AI keeps the publisher in the path, not in the request body. */
+fun googleModelPath(model: String): String {
+    val publisher = model.substringBefore('/', "google")
+    val name = model.substringAfter('/')
+    fun segment(value: String) = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+    return "/v1/publishers/${segment(publisher)}/models/${segment(name)}:streamGenerateContent?alt=sse"
+}
+
+private fun probeGoogleBody(forceTool: Boolean): String = buildJsonObject {
+    putJsonArray("contents") { addJsonObject {
+        put("role", "user")
+        putJsonArray("parts") { addJsonObject { put("text", "Call $PROBE_TOOL now.") } }
+    } }
+    putJsonObject("generationConfig") { put("maxOutputTokens", 1024) }
+    putJsonArray("tools") { addJsonObject { putJsonArray("functionDeclarations") { addJsonObject {
+        put("name", PROBE_TOOL)
+        put("description", "Confirms that tool calls work. Takes no arguments.")
+        putJsonObject("parameters") { put("type", "object"); putJsonObject("properties") {} }
+    } } } }
+    if (forceTool) putJsonObject("toolConfig") { putJsonObject("functionCallingConfig") {
+        put("mode", "ANY"); putJsonArray("allowedFunctionNames") { add(JsonPrimitive(PROBE_TOOL)) }
+    } }
+}.toString()
+
 /** The probe's endpoint and body for [api]. */
 fun probeRequest(baseUrl: String, model: String, forceTool: Boolean, api: String = API_CHAT): Pair<String, String> {
     val base = baseUrl.trim().trimEnd('/')
     return when (api) {
+        API_GOOGLE -> (base + googleModelPath(model)) to probeGoogleBody(forceTool)
         API_RESPONSES -> "$base/responses" to probeResponsesBody(model, forceTool)
         API_ANTHROPIC -> "$base/messages" to probeAnthropicBody(model, forceTool)
         else -> "$base/chat/completions" to probeBody(model, forceTool)
@@ -335,6 +360,14 @@ fun readProbeAnswer(lines: Sequence<String>): VerifyFailure? {
                 return VerifyErrors.classify(errorStatus(wrapped), wrapped.toString())
             }
             "response.output_text.delta" -> (o["delta"] as? JsonPrimitive)?.content?.let { if (reply.length < 300) reply.append(it) }
+        }
+        (o["candidates"] as? JsonArray)?.forEach { candidate ->
+            val parts = ((candidate as? JsonObject)?.get("content") as? JsonObject)?.get("parts") as? JsonArray
+            parts?.forEach partLoop@ { part ->
+                val obj = part as? JsonObject ?: return@partLoop
+                if (obj["functionCall"] is JsonObject) return PASS
+                (obj["text"] as? JsonPrimitive)?.content?.let { if (reply.length < 300) reply.append(it) }
+            }
         }
         val blocks = listOfNotNull(o["content_block"]) + (o["content"] as? JsonArray).orEmpty()
         if (blocks.any { ((it as? JsonObject)?.get("type") as? JsonPrimitive)?.content == "tool_use" }) return PASS

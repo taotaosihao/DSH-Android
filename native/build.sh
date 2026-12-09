@@ -2,7 +2,7 @@
 # DSH-Android native layer: libnode.so + libdshengine.so + libdshnode.so + Node addons for android arm64.
 #
 # Usage:  native/build.sh [stage...]
-#   stages: toolchain node headers engine launcher addons check   (default: all, in that order)
+#   stages: toolchain node headers engine launcher addons desktop check   (default: all, in that order)
 #
 # Environment (all optional except NDK when not at the default location):
 #   NDK        Android NDK r29 root               (default: $WORK/android-ndk-r29)
@@ -243,6 +243,21 @@ JSON
 # ---------------------------------------------------------------------------
 # check: ELF / NEEDED / exported symbol sanity (no device needed).
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# desktop: libdesktop-jni.so, the Linux desktop's JNI boundary (docs/ARLINUX.md §四).
+#
+# The shim dlopen()s libanlabwc.so at runtime, so it needs only the NDK — the compositor can be
+# dropped into the APK later without rebuilding this. It therefore passes stage_check's rules
+# (AArch64, 16K LOAD alignment, Android ident note, no PT_INTERP) on its own.
+# ---------------------------------------------------------------------------
+stage_desktop() {
+  log "libdesktop-jni.so"
+  "$TC/bin/target-cxx" -std=c++17 -shared -fPIC -O2 -fvisibility=hidden \
+    -Wall -Wextra -Wno-unused-parameter \
+    "$HERE/desktop/desktop-jni.cc" -o "$OUT/libdesktop-jni.so" -llog -landroid
+  llvm-strip --strip-unneeded "$OUT/libdesktop-jni.so"
+}
+
 stage_check() {
   log "check"
   local bad=0 f n
@@ -279,5 +294,5 @@ stage_check() {
   return $bad
 }
 
-stages=("$@"); [ ${#stages[@]} -gt 0 ] || stages=(toolchain node headers engine launcher addons check)
+stages=("$@"); [ ${#stages[@]} -gt 0 ] || stages=(toolchain node headers engine launcher addons desktop check)
 for s in "${stages[@]}"; do "stage_$s"; done

@@ -12,6 +12,7 @@
   },
   "files": [
     "lib/index.js",
+    "lib/google-vertex-ai.js",
     "locale/en.json",
     "locale/zh.json",
     "LICENSE",

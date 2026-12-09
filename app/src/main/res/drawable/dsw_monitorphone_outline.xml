@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A computer the phone controls (设置 → 远程主机). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@android:color/white" android:pathData="M4,5.25C4,4.007 5.007,3 6.25,3h11.5C18.993,3 20,4.007 20,5.25v9.5c0,1.243 -1.007,2.25 -2.25,2.25h-5v1.5h2.25a0.75,0.75 0,0 1,0 1.5H9a0.75,0.75 0,0 1,0 -1.5h2.25v-1.5h-5C5.007,17 4,15.993 4,14.75v-9.5zM6.25,4.5A0.75,0.75 0,0 0,5.5 5.25v9.5c0,0.414 0.336,0.75 0.75,0.75h11.5a0.75,0.75 0,0 0,0.75 -0.75v-9.5a0.75,0.75 0,0 0,-0.75 -0.75h-11.5z"/>
+</vector>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Русская локализация: удалённые хосты (SSH). -->
+<resources>
+    <string name="set_remote">Удалённые хосты</string>
+    <string name="set_remote_desc">Управление dsh на компьютере по SSH</string>
+    <string name="remote_hosts">远程主机</string>
+    <string name="remote_hosts_hint">手机直接连上电脑，驱动电脑上 dsh 的会话：不用在电脑上装任何插件，也不用登录账号。电脑需要已安装 dsh，并且能用用户名+主机名登录。</string>
+    <string name="remote_add">Добавить хост</string>
+    <string name="remote_edit">Изменить хост</string>
+    <string name="remote_name">Название</string>
+    <string name="remote_target">Адрес SSH</string>
+    <string name="remote_target_hint">登录电脑用的用户名@主机名（例如 sihao@mac.local）</string>
+    <string name="remote_port">Порт dsh</string>
+    <string name="remote_port_hint">Оставьте пустым для порта по умолчанию</string>
+    <string name="remote_dsh_home">DSH_HOME (необязательно)</string>
+    <string name="remote_dsh_home_hint">Заполните, если dsh не в ~/.dsh, например /opt/dsh</string>
+    <string name="remote_delete">Удалить хост</string>
+    <string name="remote_delete_body">Удалить «%1$s»? С телефона уберётся только эта запись; сессии на компьютере не изменятся.</string>
+    <string name="remote_connect">Подключить</string>
+    <string name="remote_disconnect">Отключить</string>
+    <string name="remote_connecting">Подключение…</string>
+    <string name="remote_connected">Подключён</string>
+    <string name="remote_test">Проверить связь</string>
+    <string name="remote_testing">Проверка…</string>
+    <string name="remote_test_failed">Не удалось подключиться: %1$s</string>
+    <string name="remote_err_target">Укажите user@host или псевдоним SSH</string>
+    <string name="remote_err_port">Порт должен быть числом от 1 до 65535</string>
+    <string name="remote_no_hosts">Удалённые хосты не настроены</string>
+    <string name="remote_add_relay">Добавить релей</string>
+    <string name="remote_add_relay_desc">Доступ к компьютеру вне локальной сети через публичный релей</string>
+    <string name="remote_edit_relay">Изменить релей</string>
+    <string name="remote_relay_host">Адрес релея</string>
+    <string name="remote_relay_port">Порт управления</string>
+    <string name="remote_relay_token">Общий токен</string>
+    <string name="remote_relay_hint">Должен совпадать с RELAY_TOKEN на агенте компьютера</string>
+    <string name="remote_relay_pick">Релей (вне локальной сети)</string>
+    <string name="remote_relay_none">Без релея</string>
+    <string name="remote_relay_none_desc">Используется только при прямом доступе</string>
+    <string name="remote_delete_relay_body">Удалить релей «%1$s»? Хосты, указывающие на него, лишатся публичного резерва.</string>
+    <string name="remote_no_relays">Релея нет. Компьютеру вне локальной сети нужен публичный узел.</string>
+</resources>

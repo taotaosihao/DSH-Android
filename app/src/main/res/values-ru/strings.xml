@@ -817,7 +817,7 @@
     <string name="prov_save">Сохранить</string>
     <string name="prov_err_no_model">Отметь хотя бы одну модель</string>
     <string name="prov_api">Протокол API</string>
-    <string name="prov_api_hint">Запросы Chat Completions идут на адрес/chat/completions, OpenAI Responses — на адрес/responses. Указывай адрес до /v1.</string>
+    <string name="prov_api_hint">Запросы Chat Completions идут на адрес/chat/completions, OpenAI Responses — на адрес/responses. Указывай адрес до /v1. Google Vertex AI: адрес/v1/publishers/provider/models/model:streamGenerateContent. ZenMux: https://zenmux.ai/api/vertex-ai.</string>
     <string name="prov_testing_list">Получение списка моделей…</string>
     <string name="prov_testing_model">Пробую отправить сообщение через %1$s…</string>
     <string name="prov_test_ok_main">Проверка пройдена: %1$s нормально отвечает и вызывает инструменты. После сохранения станет моделью по умолчанию.</string>
@@ -911,4 +911,6 @@
     <string name="upd_res_skipped">%1$s пропущена</string>
     <string name="upd_res_failed">Не удалось проверить: %1$s</string>
     <string name="upd_view">Открыть</string>
+    <string name="grp_desktop">Рабочий стол Linux</string>
+    <string name="grp_desktop_desc">Запуск и управление Linux-десктопом на этом телефоне</string>
 </resources>

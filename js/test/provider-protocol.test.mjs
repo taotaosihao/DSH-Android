@@ -198,3 +198,48 @@ test('#59: openai-responses route as the app writes it: POST /v1/responses, flat
     assert.equal('reasoning' in (await run('my-gateway/plain')).req.body, false)
   } finally { server.closeAllConnections(); await new Promise(r => server.close(r)) }
 })
+
+test('ZenMux Google: native path, signed tool replay and tool results', async () => {
+  const requests = []
+  const server = createServer((req, res) => {
+    let raw = ''
+    req.on('data', c => { raw += c })
+    req.on('end', () => {
+      requests.push({ path: req.url, headers: req.headers, body: JSON.parse(raw) })
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      const parts = requests.length === 1
+        ? [{ functionCall: { name: 'read', args: { path: 'a' } }, thoughtSignature: 'signed-part' }]
+        : [{ text: 'OK' }]
+      res.end(`data: ${JSON.stringify({ candidates: [{ content: { role: 'model', parts }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 2, thoughtsTokenCount: 3, totalTokenCount: 15 } })}\n\n`)
+    })
+  })
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${server.address().port}/api/vertex-ai`
+  const model = 'google/gemini-4-hydrogen'
+  const profiles = resolveProfiles({ r: { interfaceType: 'google-vertex-ai', baseURL: base, apiKey: 'sk-test', models: [{ id: model }] } })
+  const limiter = new ConcurrencyLimiter(1)
+  const adapter = new OwcProfilesAdapter({ profiles: () => profiles, limiter: () => limiter, resolveApiKey: async p => p.apiKey })
+  const messages = [{ role: 'user', content: [{ type: 'text', text: 'read a' }] }]
+  const run = async () => {
+    const chunks = []
+    for await (const chunk of adapter.stream({ provider: 'r', model, messages, tools: [{ name: 'read', description: 'Read', parameters: { type: 'object', properties: { path: { type: 'string' } } } }] })) chunks.push(chunk)
+    return chunks
+  }
+  try {
+    const chunks = await run()
+    const call = chunks.find(c => c.type === 'block-end').block
+    assert.equal(call.type, 'tool-call')
+    assert.equal(requests[0].path, '/api/vertex-ai/v1/publishers/google/models/gemini-4-hydrogen:streamGenerateContent?alt=sse')
+    assert.equal(requests[0].headers.authorization, 'Bearer sk-test')
+    assert.equal(requests[0].body.tools[0].functionDeclarations[0].name, 'read')
+    assert.equal(requests[0].body.model, undefined)
+    assert.equal(chunks.find(c => c.type === 'usage').usage.outputTokens, 5)
+    messages.push({ role: 'assistant', source: { provider: 'r', model, replayState: chunks.at(-1).replayState }, content: [call] })
+    messages.push({ role: 'tool', toolCallId: call.id, content: [{ type: 'text', text: 'file content' }] })
+    const reply = await run()
+    assert.equal(requests[1].body.contents[1].parts[0].thoughtSignature, 'signed-part')
+    assert.deepEqual(requests[1].body.contents[2].parts[0].functionResponse, { name: 'read', response: { output: 'file content' } })
+    assert.equal(reply.filter(c => c.type === 'text-delta').map(c => c.text).join(''), 'OK')
+    assert.equal(reply.at(-1).reason.kind, 'stop')
+  } finally { await new Promise(r => server.close(r)) }
+})

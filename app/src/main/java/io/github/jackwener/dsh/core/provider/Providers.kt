@@ -50,6 +50,7 @@ data class ProviderPreset(
     val sessionHeader: String? = null,
     /** The editor offers the OpenAI Responses protocol ([API_RESPONSES]) besides Chat Completions (#59). */
     val responses: Boolean = false,
+    val api: String = API_CHAT,
 )
 
 /*
@@ -67,6 +68,7 @@ val PRESETS = listOf(
     ProviderPreset("xai", "xAI Grok", "https://api.x.ai/v1", listOf("grok-4"), keysUrl = "https://console.x.ai", family = listOf("grok")),
     ProviderPreset("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", listOf("openrouter/auto"), keysUrl = "https://openrouter.ai/keys"),
     ProviderPreset("zenmux", "ZenMux", "https://zenmux.dev/api/v1", listOf("deepseek/deepseek-v4.1-flash"), keysUrl = "https://zenmux.ai/platform/subscription"),
+    ProviderPreset("zenmux-google", "ZenMux Google", "https://zenmux.ai/api/vertex-ai", listOf("google/gemini-4-hydrogen", "google/gemini-4-carbon", "google/gemini-4-argon"), keysUrl = "https://zenmux.ai/platform/subscription", family = listOf("google/gemini"), api = API_GOOGLE),
     ProviderPreset("kimi", "Kimi (Moonshot)", "https://api.moonshot.cn/v1", listOf("kimi-k3"), keysUrl = "https://platform.kimi.com/console/api-keys", family = listOf("kimi", "moonshot")),
     ProviderPreset("zhipu", "智谱 GLM", "https://open.bigmodel.cn/api/paas/v4", listOf("glm-5.3"), keysUrl = "https://bigmodel.cn/usercenter/proj-mgmt/apikeys", family = listOf("glm")),
     ProviderPreset("qwen", "通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1", listOf("qwen3.8-max"), keysUrl = "https://bailian.console.aliyun.com/?tab=model#/api-key", family = listOf("qwen", "qwq")),
@@ -92,6 +94,7 @@ const val API_CHAT = "openai-chat-completions"
 /** OpenAI Responses API (#59): `POST {base}/responses`. */
 const val API_RESPONSES = "openai-responses"
 const val API_ANTHROPIC = "anthropic-messages"
+const val API_GOOGLE = "google-vertex-ai"
 
 /**
  * The base URL as stored: trimmed, no trailing `/`, and without a pasted endpoint path
@@ -137,7 +140,7 @@ data class ProviderConfig(
 ) {
     /** The engine's `interfaceType` for this route. */
     val interfaceType: String get() = when (api) {
-        API_RESPONSES, API_ANTHROPIC -> api
+        API_RESPONSES, API_ANTHROPIC, API_GOOGLE -> api
         else -> API_CHAT
     }
     /** `apiKeyEnv` the engine resolves per request; set in the `:engine` environment only. */
@@ -456,8 +459,8 @@ class HttpStatusException(val status: Int, val body: String) : Exception("HTTP $
  * Doubles as the connection test. Runs on the caller's thread (call from Dispatchers.IO).
  * https, or http for a user's LAN gateway (network_security_config permits cleartext).
  */
-fun fetchModels(baseUrl: String, key: String?, headers: Map<String, String> = emptyMap()): Result<List<RemoteModel>> = runCatching {
-    val url = URL(baseUrl.trim().trimEnd('/') + "/models")
+fun fetchModels(baseUrl: String, key: String?, headers: Map<String, String> = emptyMap(), api: String = API_CHAT): Result<List<RemoteModel>> = runCatching {
+    val url = URL(baseUrl.trim().trimEnd('/') + if (api == API_GOOGLE) "/v1beta/models" else "/models")
     val c = url.openConnection() as HttpURLConnection
     try {
         c.connectTimeout = 10_000; c.readTimeout = 15_000

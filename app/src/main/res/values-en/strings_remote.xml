@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Remote hosts (SSH): pair a computer, drive its dsh sessions from the phone. Keep keys in sync with values / values-ru. -->
+<resources>
+    <string name="set_remote">Remote hosts</string>
+    <string name="set_remote_desc">Control dsh on a computer over SSH</string>
+    <string name="remote_hosts">Remote hosts</string>
+    <string name="remote_hosts_hint">The phone connects straight to the computer and drives its dsh sessions: nothing is installed on the computer, and no account is needed. The computer needs dsh installed and a user/host you can log in with.</string>
+    <string name="remote_add">Add host</string>
+    <string name="remote_edit">Edit host</string>
+    <string name="remote_name">Name</string>
+    <string name="remote_target">SSH target</string>
+    <string name="remote_target_hint">The user and host you log in with, e.g. sihao@mac.local</string>
+    <string name="remote_port">dsh port</string>
+    <string name="remote_port_hint">Leave empty for the default port</string>
+    <string name="remote_dsh_home">DSH_HOME (optional)</string>
+    <string name="remote_dsh_home_hint">Set when dsh is not under ~/.dsh, e.g. /opt/dsh</string>
+    <string name="remote_delete">Delete host</string>
+    <string name="remote_delete_body">Delete “%1$s”? Only this configuration is removed from the phone; the sessions on the computer are untouched.</string>
+    <string name="remote_connect">Connect</string>
+    <string name="remote_disconnect">Disconnect</string>
+    <string name="remote_connecting">Connecting…</string>
+    <string name="remote_connected">Connected</string>
+    <string name="remote_test">Test connection</string>
+    <string name="remote_testing">Testing…</string>
+    <string name="remote_test_failed">Connection failed: %1$s</string>
+    <string name="remote_err_target">Enter user@host or an SSH alias</string>
+    <string name="remote_err_port">The port must be a number between 1 and 65535</string>
+    <string name="remote_no_hosts">No remote hosts yet</string>
+    <string name="remote_add_relay">Add relay</string>
+    <string name="remote_add_relay_desc">Reach a computer that is not on this LAN through a public relay</string>
+    <string name="remote_edit_relay">Edit relay</string>
+    <string name="remote_relay_host">Relay host</string>
+    <string name="remote_relay_port">Control port</string>
+    <string name="remote_relay_token">Shared token</string>
+    <string name="remote_relay_hint">Must match RELAY_TOKEN on the computer’s agent</string>
+    <string name="remote_relay_pick">Relay (used off the LAN)</string>
+    <string name="remote_relay_none">No relay</string>
+    <string name="remote_relay_none_desc">Only used when the computer is directly reachable</string>
+    <string name="remote_delete_relay_body">Delete relay “%1$s”? Hosts that point at it lose their public fallback.</string>
+    <string name="remote_no_relays">No relay yet. A computer off this LAN needs one as a public hop.</string>
+</resources>

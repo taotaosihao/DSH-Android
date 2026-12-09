@@ -118,6 +118,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Linux desktop (docs/ARLINUX.md P0): anlabwc drawn into a SurfaceView. Its own
+             task so leaving it never takes the conversation down with it. -->
+        <activity
+            android:name=".feature.desktop.LinuxDesktopActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.Dsh" />
+
         <!-- 分享到 DSH → 安装为扩展: a plugin package (.tgz / .zip), a SKILL.md, or a link / name / mcpServers
              JSON as text. MainActivity stages it and opens 设置 → 扩展 (PLUGINS-DESIGN §6.5). -->
         <activity-alias

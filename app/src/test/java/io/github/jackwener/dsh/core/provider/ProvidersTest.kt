@@ -59,6 +59,23 @@ class ProvidersTest {
             """{"id":"k","preset":"kimi","name":"K","baseUrl":"https://h/v1","models":["m"]}""").api)
     }
 
+    @Test fun zenmuxGooglePresetUsesNativeProtocol() {
+        val preset = presetOf("zenmux-google")!!
+        assertEquals(API_GOOGLE, preset.api)
+        assertEquals("https://zenmux.ai/api/vertex-ai", preset.baseUrl)
+        assertEquals(listOf("google/gemini-4-hydrogen", "google/gemini-4-carbon", "google/gemini-4-argon"), preset.models)
+        val route = ProviderConfig(preset.id, preset.id, preset.name, preset.baseUrl, preset.models, api = preset.api)
+        assertEquals(API_GOOGLE, route.interfaceType)
+        val patch = renderProfilePatch(listOf(route), webSearch = true)
+        assertTrue(patch.contains("\"interfaceType\":\"google-vertex-ai\""))
+        assertFalse(patch.contains("includeUsage"))
+        val (url, body) = probeRequest(route.baseUrl, route.models.first(), true, route.api)
+        assertEquals("https://zenmux.ai/api/vertex-ai/v1/publishers/google/models/gemini-4-hydrogen:streamGenerateContent?alt=sse", url)
+        assertTrue(body.contains("functionDeclarations"))
+        assertFalse(body.contains("\"model\""))
+        assertNull(readProbeAnswer(sequenceOf("data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{\"name\":\"$PROBE_TOOL\",\"args\":{}}}]}}]}")))
+    }
+
     @Test fun pastedEndpointPathsAreDropped() {
         assertEquals("https://api.openai.com/v1", normalizeBaseUrl(" https://api.openai.com/v1/responses/ "))
         assertEquals("https://gw.example/v1", normalizeBaseUrl("https://gw.example/v1/chat/completions"))

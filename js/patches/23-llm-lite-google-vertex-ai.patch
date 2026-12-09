@@ -1,0 +1,75 @@
+DSH-Android patch 23: Google Vertex AI protocol, ZenMux Gemini routes.
+Applies after patch 22; packages/llm-service-lite/lib/google-vertex-ai.js owns the wire.
+
+--- a/@snnh/dsh-llm-service-lite/lib/index.js
++++ b/@snnh/dsh-llm-service-lite/lib/index.js
+@@ -5,6 +5,7 @@
+ import { longEdgeDimensions, requestImageDimensions } from "@deepseek-ai/dsh-attachment";
+ import { credentialRef } from "@deepseek-ai/dsh-credentials";
+ import { readFileSync } from "node:fs";
++import { googleRequest, translateGoogleStream } from "./google-vertex-ai.js";
+ import { createHash, randomUUID } from "node:crypto";
+ import z from "@deepseek-ai/schemastery";
+ import { EventSourceParserStream, ParseError } from "eventsource-parser/stream";
+@@ -1091,6 +1092,7 @@
+ * why it is the default a configuration surface should offer first.
+ */
+ const INTERFACE_TYPES = [
++	"google-vertex-ai",
+ 	"openai-chat-completions",
+ 	"anthropic-messages",
+ 	"openai-responses"
+@@ -1350,6 +1352,7 @@
+ */
+ /** Protocol defaults OWC applies when a profile names no endpoint. */
+ const ENDPOINT_DEFAULTS = {
++	"google-vertex-ai": "https://zenmux.ai/api/vertex-ai",
+ 	"openai-chat-completions": "https://api.openai.com/v1",
+ 	"anthropic-messages": "https://api.anthropic.com/v1",
+ 	"openai-responses": "https://api.openai.com/v1"
+@@ -5213,6 +5216,10 @@
+ const IDLE_CODE = "OWC_STREAM_IDLE";
+ /** Every protocol this adapter serves, by the name a profile declares. */
+ const TRANSPORTS = {
++	"google-vertex-ai": {
++		request: (profile, model, options, apiKey, versions) => googleRequest(profile, model, options, apiKey, versions, { toolPairings, offloadedImageText: offloadedImageText$1, effectiveMaxTokens }),
++		translate: (events) => translateGoogleStream(events, classifyFailure)
++	},
+ 	"openai-chat-completions": {
+ 		request: chatRequest,
+ 		translate: translateChatStream
+@@ -5478,6 +5485,7 @@
+ * left guessing how the plugin spells it.
+ */
+ const LISTABLE_INTERFACE_TYPES = [
++	"google-vertex-ai",
+ 	"openai-chat-completions",
+ 	"anthropic-messages",
+ 	"openai-responses"
+@@ -5497,6 +5505,7 @@
+ */
+ function listingUrl(baseURL, interfaceType) {
+ 	const base = baseURL.replace(/\/+$/u, "");
++	if (interfaceType === "google-vertex-ai") return `${base}/v1beta/models`;
+ 	if (interfaceType !== "anthropic-messages") return `${base}/models`;
+ 	return `${base.endsWith("/v1") ? base.slice(0, -3) : base}/v1/models?limit=${String(ANTHROPIC_MODEL_LIMIT)}`;
+ }
+@@ -5629,6 +5638,7 @@
+ function listingEntries(raw) {
+ 	const envelope = typeof raw === "object" && raw !== null ? raw : {};
+ 	if (Array.isArray(envelope.data)) return envelope.data.map((value) => [void 0, value]);
++	if (Array.isArray(envelope.models)) return envelope.models.map((value) => [value.name?.replace(/^models\//u, ""), value]);
+ 	if (typeof envelope.models === "object" && envelope.models !== null && !Array.isArray(envelope.models)) return Object.entries(envelope.models);
+ 	return [];
+ }
+@@ -5656,8 +5666,8 @@
+ 		if (id === void 0 || seen.has(id)) continue;
+ 		seen.add(id);
+ 		const name = firstString(entry.name, entry.display_name, entry.displayName);
+-		const contextWindow = firstPositiveInteger(entry.context_length, entry.context_window, entry.contextWindow, entry.max_input_tokens);
+-		const maxTokens = firstPositiveInteger(entry.max_tokens, entry.max_output_tokens, entry.maxTokens, entry.maxOutputTokens);
++		const contextWindow = firstPositiveInteger(entry.context_length, entry.context_window, entry.contextWindow, entry.max_input_tokens, entry.inputTokenLimit);
++		const maxTokens = firstPositiveInteger(entry.max_tokens, entry.max_output_tokens, entry.maxTokens, entry.maxOutputTokens, entry.outputTokenLimit);
+ 		models.push({
+ 			id,
+ 			...name === void 0 ? {} : { name },

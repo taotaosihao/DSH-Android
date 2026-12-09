@@ -35,7 +35,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.jackwener.dsh.R
+import io.github.jackwener.dsh.core.data.RemoteHost
 import io.github.jackwener.dsh.core.data.SessionEntity
+import io.github.jackwener.dsh.core.remote.RemoteLink
+import io.github.jackwener.dsh.core.remote.RemoteSession
 import io.github.jackwener.dsh.core.designsystem.BtnVariant
 import io.github.jackwener.dsh.core.designsystem.DButton
 import io.github.jackwener.dsh.core.designsystem.DDialog
@@ -77,6 +80,14 @@ fun SessionDrawer(
     onMute: (String, Boolean) -> Unit,
     onArchive: (String, Boolean) -> Unit,
     onDelete: (String) -> Unit,
+    /** The configured remote computers; the Host list below the phone's own sessions. */
+    remote: RemoteDrawerState = RemoteDrawerState.Empty,
+    /** Opens 设置 → 远程主机 (pairing a computer happens there). */
+    onRemoteHosts: () -> Unit = {},
+    /** Renames a remote session (the Host owns the title). */
+    onRemoteRename: (String, String) -> Unit = { _, _ -> },
+    /** 新会话 on a remote computer: opens a blank conversation there. */
+    onRemoteNew: (String) -> Unit = {},
 ) {
     val c = Dsh.colors
     var searching by remember { mutableStateOf(false) }
@@ -123,9 +134,40 @@ fun SessionDrawer(
         LaunchedEffect(archived) { if (archived != null) { delay(5000); archived = null } }
         val archive: (String, Boolean) -> Unit = { id, on -> onArchive(id, on); archived = if (on) id else null }
         LazyColumn(Modifier.weight(1f)) {
-            if (shown.isEmpty()) item { EmptyNote(stringResource(if (query.isBlank()) R.string.no_sessions else R.string.no_matching_sessions)) }
+            if (shown.isEmpty() && remote.hosts.isEmpty()) item { EmptyNote(stringResource(if (query.isBlank()) R.string.no_sessions else R.string.no_matching_sessions)) }
             items(shown, key = { it.id }) { s ->
                 SessionRow(s, status[s.id] ?: RowStatus.Idle, s.id == currentId, now, { onOpen(s.id) }, onRename, onPin, onMute, archive, onDelete)
+            }
+            // The remote computers: one chip per Host, and that Host's own sessions under it. A computer
+            // the phone cannot reach contributes no rows, so the local list stays the whole list.
+            if (remote.hosts.isNotEmpty()) item {
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.remote_hosts), Modifier.weight(1f), style = DshType.xs13m, color = c.labelTertiary)
+                    IconBtn(R.drawable.dsw_plus_outline, onRemoteHosts, size = 40.dp, iconSize = 14.dp, tint = c.labelTertiary,
+                        contentDescription = stringResource(R.string.remote_add))
+                }
+            }
+            remote.hosts.forEach { host ->
+                item(key = "remote-host-" + host.id) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when (remote.states[host.id]) {
+                            is RemoteLink.Connected -> DIcon(R.drawable.dsw_check_circle_outline, size = 13.dp, tint = c.success)
+                            is RemoteLink.Connecting -> Spinner(12.dp, c.labelTertiary)
+                            is RemoteLink.Failed -> DIcon(R.drawable.dsw_warning_triangle_outline, size = 13.dp, tint = c.warnLabel)
+                            else -> DIcon(R.drawable.dsw_monitorphone_outline, size = 13.dp, tint = c.labelTertiary)
+                        }
+                        Text(host.name, Modifier.weight(1f), style = DshType.xs13, color = c.labelSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (remote.states[host.id] is RemoteLink.Connected) {
+                            IconBtn(R.drawable.dsw_plus_outline, { onRemoteNew(host.id) }, size = 36.dp, iconSize = 14.dp, tint = c.labelTertiary,
+                                contentDescription = stringResource(R.string.new_session))
+                        }
+                    }
+                }
+                items(remote.sessions[host.id] ?: emptyList(), key = { s -> "remote:" + s.hostId + ":" + s.id }) { s ->
+                    val id = "remote:" + s.hostId + ":" + s.id
+                    RemoteSessionRow(s, s.id == currentId, { onOpen(id) }, { onRemoteRename(id, it) }, now)
+                }
             }
         }
         archived?.let { id ->
@@ -143,6 +185,49 @@ fun SessionDrawer(
     }
 }
 
+/** One Host's row in the drawer: its link state plus that computer's own sessions. */
+data class RemoteHostEntry(
+    val host: RemoteHost,
+    val state: RemoteLink,
+    val sessions: List<RemoteSession>,
+)
+
+/** What the drawer shows for the remote computers (empty before the user pairs one). */
+data class RemoteDrawerState(
+    val hosts: List<RemoteHost> = emptyList(),
+    val sessions: Map<String, List<RemoteSession>> = emptyMap(),
+    val states: Map<String, RemoteLink> = emptyMap(),
+) {
+    companion object {
+        val Empty = RemoteDrawerState()
+    }
+}
+
+/** One remote conversation row: the Host's own title and running state, no phone-side metadata. */
+@Composable
+private fun RemoteSessionRow(s: RemoteSession, selected: Boolean, onClick: () -> Unit, onRename: (String) -> Unit, now: Long) {
+    val c = Dsh.colors
+    var renaming by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Radius.md)
+        .background(if (selected) c.sidebarActive else androidx.compose.ui.graphics.Color.Transparent)
+        .pressable(onClick, Radius.md).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.width(8.dp))
+        if (s.running) Spinner(12.dp, c.labelTertiary) else Spacer(Modifier.size(6.dp))
+        Text(s.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f), style = DshType.s14,
+            color = c.labelPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(Fmt.relative(LocalContext.current, s.updatedAt, now), style = DshType.tiny10, color = c.labelTertiary, maxLines = 1)
+        IconBtn(R.drawable.dsw_ellipsis_outline, { renaming = true }, size = 36.dp, iconSize = 14.dp, tint = c.labelTertiary,
+            contentDescription = stringResource(R.string.more_actions))
+    }
+    if (renaming) {
+        var title by remember { mutableStateOf(s.title) }
+        DDialog({ renaming = false }, stringResource(R.string.rename), buttons = {
+            DButton(stringResource(R.string.cancel), { renaming = false }, variant = BtnVariant.Outline)
+            DButton(stringResource(R.string.save), { renaming = false; onRename(title.trim()) }, enabled = title.isNotBlank())
+        }) { DInput(title, { title = it }) }
+    }
+}
 @Composable
 private fun PanelEntry(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
     val c = Dsh.colors

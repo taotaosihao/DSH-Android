@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import io.github.jackwener.dsh.core.designsystem.LocalReducedMotion
+import io.github.jackwener.dsh.core.designsystem.Spinner
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -70,6 +71,9 @@ fun HomeScreen(vm: HomeViewModel, onSettings: (String?) -> Unit, onAutomation: (
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val status by vm.rowStatus.collectAsStateWithLifecycle()
     val currentId by vm.currentId.collectAsStateWithLifecycle()
+    val remoteDrawerState by vm.remoteDrawerState.collectAsStateWithLifecycle()
+    // The drawer opening is the moment to re-pull the Hosts' lists (a computer may have run a turn).
+    LaunchedEffect(drawer.isOpen) { if (drawer.isOpen) vm.reloadRemote() }
     // Transient layers close before Back leaves home (BackHandlerAllowlistTest): the open drawer.
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     // Back in front with a conversation open (e.g. from the launcher after a background run): it is seen now.
@@ -88,6 +92,10 @@ fun HomeScreen(vm: HomeViewModel, onSettings: (String?) -> Unit, onAutomation: (
                     onSettings = { section -> scope.launch { drawer.close() }; onSettings(section) },
                     onClose = { scope.launch { drawer.close() } },
                     onRename = vm::rename, onPin = vm::pin, onMute = vm::mute, onArchive = vm::archive, onDelete = vm::delete,
+                    remote = remoteDrawerState,
+                    onRemoteHosts = { scope.launch { drawer.close() }; onSettings("Remote") },
+                    onRemoteRename = vm::renameRemote,
+                    onRemoteNew = { vm.newRemoteSession(it) },
                 )
             }
         },
@@ -104,6 +112,7 @@ private fun ConversationPane(vm: HomeViewModel, onMenu: () -> Unit, onSettings: 
     val settings by vm.settings.collectAsStateWithLifecycle()
     val view by vm.view.collectAsStateWithLifecycle()
     val prefill by vm.prefill.collectAsStateWithLifecycle()
+    val remoteSession by vm.showingRemote.collectAsStateWithLifecycle()
     val composer = rememberComposerState(live.sessionId)
     LaunchedEffect(prefill, live.sessionId) {
         if (live.sessionId == vm.id) prefill?.let { composer.text = it; vm.prefill.value = null }
@@ -132,19 +141,22 @@ private fun ConversationPane(vm: HomeViewModel, onMenu: () -> Unit, onSettings: 
             // Nothing to leave on the empty home, so no 新会话 there.
             if (!empty) IconBtn(R.drawable.dsw_new_chat_outline, { vm.newSession(null) }, size = 40.dp, iconSize = 18.dp, tint = c.labelPrimary, contentDescription = stringResource(R.string.new_session))
         }
+        // A remote computer's agent screen is not streamed to the phone (that is dsh-remote's extra
+        // plugin); the conversation view is the phone's window into it.
         val agentDisplay by vm.agentDisplay.collectAsStateWithLifecycle()
-        agentDisplay?.takeIf { live.running }?.let { AgentPreview(vm, it) }
+        if (!remoteSession) agentDisplay?.takeIf { live.running }?.let { AgentPreview(vm, it) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AnimatedContent(Triple(view, empty, live.sessionId), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pane") { (v, isEmpty, _) ->
                 when {
                     v == SessionView.Trajectory -> TrajectoryView(vm)
-                    isEmpty -> EmptyHero(vm, composer, settings, live, conv, onAutomation, onSettings)
+                    isEmpty && !remoteSession -> EmptyHero(vm, composer, settings, live, conv, onAutomation, onSettings)
+                    isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(18.dp, c.labelTertiary) }
                     // One list state per session (and per crossfading pane), so positions never leak across sessions.
                     else -> ChatStream(conv, live, settings.workDetails, rememberLazyListState(), onInspect = vm::inspect, onRetry = vm::retry, onContinue = { vm.continueTask() }, onOpenSettings = { onSettings(it) }, modifier = Modifier.fillMaxSize())
                 }
             }
         }
-        if (!empty && view == SessionView.Chat) BottomDock(vm, composer, settings, live, conv, onAutomation, onSettings)
+        if (!empty && view == SessionView.Chat) BottomDock(vm, composer, settings, live, conv, onAutomation, onSettings, remoteSession)
         else if (view == SessionView.Trajectory) {
             // Trajectory has no composer: keep the run stoppable from here.
             if (live.running) Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(8.dp), contentAlignment = Alignment.Center) {
@@ -175,11 +187,11 @@ private fun EmptyHero(vm: HomeViewModel, composer: ComposerState, settings: Sett
 
 /** Bottom dock: [todo dock | queue dock] above the composer slot (approval ▸ permission ▸ question ▸ composer). */
 @Composable
-private fun BottomDock(vm: HomeViewModel, composer: ComposerState, settings: Settings, live: SessionLive, conv: Conversation, onAutomation: () -> Unit, onSettings: (String?) -> Unit) {
+private fun BottomDock(vm: HomeViewModel, composer: ComposerState, settings: Settings, live: SessionLive, conv: Conversation, onAutomation: () -> Unit, onSettings: (String?) -> Unit, remote: Boolean = false) {
     Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (live.running) TodoDock(conv.todos, writtenThisTurn = conv.turns.lastOrNull()?.let { it.status == io.github.jackwener.dsh.core.session.TurnStatus.Running && it.todos != null } == true)
         QueueDock(live.queue, onEdit = { q -> vm.removeQueued(q.id); composer.text = q.text }, onDelete = { vm.removeQueued(it.id) }, onSendNow = { vm.sendQueuedNow(it.id) })
-        Box(Modifier.padding(horizontal = 8.dp)) { ComposerSlot(vm, composer, settings, live, conv, hero = false, onAutomation = onAutomation, onManageModes = { onSettings("Modes") }) }
+        Box(Modifier.padding(horizontal = 8.dp)) { ComposerSlot(vm, composer, settings, live, conv, hero = false, onAutomation = onAutomation, onManageModes = { onSettings("Modes") }, remote = remote) }
     }
 }
 
@@ -187,6 +199,8 @@ private fun BottomDock(vm: HomeViewModel, composer: ComposerState, settings: Set
 @Composable
 fun ComposerSlot(vm: ConversationController, composer: ComposerState, settings: Settings, live: SessionLive, conv: Conversation, hero: Boolean,
                  onAutomation: (() -> Unit)? = null, showChips: Boolean = true, canSendEmpty: Boolean = false,
+                 /** Showing a remote computer's session: the phone cannot read that session's context tokens or switch its model. */
+                 remote: Boolean = false,
                  prepare: (String) -> String = { it }, onManageModes: (() -> Unit)? = null,
                  /** Bumped by a voice summon (assistant gesture, ball long-press): start listening. */
                  listenRequest: Int = 0) {
@@ -225,7 +239,10 @@ fun ComposerSlot(vm: ConversationController, composer: ComposerState, settings: 
         live.approval != null -> ApprovalCard(live.approval) { vm.approve(live.approval, it) }
         live.question != null -> QuestionCard(live.question, onSubmit = { vm.answer(live.question, it) }, onSkip = { vm.skipQuestion(live.question) })
         else -> Composer(
-            composer, live.running, live.preset, vm::setPreset, model.choice, settings.providers, model.effort, vm::setModel, vm::setEffort, conv.contextTokens,
+            composer, live.running, live.preset, vm::setPreset, model.choice, settings.providers, model.effort,
+            onModel = { p, m -> if (!remote) vm.setModel(p, m) },
+            onEffort = { e -> if (!remote) vm.setEffort(e) },
+            contextTokens = if (remote) 0L else conv.contextTokens,
             onSend = { voice.cancel(); send() },
             onStop = { vm.stop() },
             reasoning = model.reasoning(settings.reasoningCatalog), reasoningChoice = model.reasoningChoice, onReasoning = vm::setReasoning,
@@ -240,10 +257,10 @@ fun ComposerSlot(vm: ConversationController, composer: ComposerState, settings: 
             showChips = showChips,
             canSendEmpty = canSendEmpty,
             modelChangePending = modelChangePending,
-            mode = settings.mode(live.modeId),
+            mode = if (remote) null else settings.mode(live.modeId),
             modes = settings.allModes,
             modeLocked = !live.modeChangeable,
-            onMode = vm::setMode,
+            onMode = { if (!remote) vm.setMode(it) },
             onManageModes = onManageModes,
             voice = voice,
         )

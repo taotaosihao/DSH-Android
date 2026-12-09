@@ -9,13 +9,15 @@
     "cordis.patch.yml",
     "package.json",
     "android-env.cjs",
-    "main.mjs"
+    "main.mjs",
+    "remote-ssh.mjs"
   ],
   "exports": {
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./main.mjs": "./main.mjs",
     "./android-env.cjs": "./android-env.cjs",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./remote-ssh.mjs": "./remote-ssh.mjs"
   },
   "dsh": {
     "bundle": {

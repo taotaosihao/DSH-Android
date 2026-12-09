@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置 → 远程主机 (SSH Hosts): pair a computer, drive its dsh sessions from the phone. Keep keys in sync with values-en / values-ru. -->
+<resources>
+    <string name="set_remote">远程主机</string>
+    <string name="set_remote_desc">用 SSH 控制电脑上的 dsh</string>
+    <string name="remote_hosts">远程主机</string>
+    <string name="remote_hosts_hint">手机直接连上电脑，驱动电脑上 dsh 的会话：不用在电脑上装任何插件，也不用登录账号。电脑需要已安装 dsh，并且能用用户名+主机名登录。</string>
+    <string name="remote_add">添加主机</string>
+    <string name="remote_edit">编辑主机</string>
+    <string name="remote_name">名称</string>
+    <string name="remote_target">SSH 目标</string>
+    <string name="remote_target_hint">登录电脑用的用户名@主机名（例如 sihao@mac.local）</string>
+    <string name="remote_port">dsh 端口</string>
+    <string name="remote_port_hint">留空用默认端口</string>
+    <string name="remote_dsh_home">DSH_HOME（可选）</string>
+    <string name="remote_dsh_home_hint">dsh 不在 ~/.dsh 时填，例如 /opt/dsh</string>
+    <string name="remote_delete">删除主机</string>
+    <string name="remote_delete_body">删除“%1$s”？这台手机上只会去掉这条配置，电脑上的会话不受影响。</string>
+    <string name="remote_connect">连接</string>
+    <string name="remote_disconnect">断开</string>
+    <string name="remote_connecting">正在连接…</string>
+    <string name="remote_connected">已连接</string>
+    <string name="remote_test">测试连接</string>
+    <string name="remote_testing">正在测试…</string>
+    <string name="remote_test_failed">连接失败：%1$s</string>
+    <string name="remote_err_target">请填写 user@host 或 SSH 别名</string>
+    <string name="remote_err_port">端口要是 1–65535 之间的数字</string>
+    <string name="remote_no_hosts">还没有远程主机</string>
+    <string name="remote_add_relay">添加中继</string>
+    <string name="remote_add_relay_desc">手机和电脑不在同一网络时，经公网中继连过去</string>
+    <string name="remote_edit_relay">编辑中继</string>
+    <string name="remote_relay_host">中继地址</string>
+    <string name="remote_relay_port">控制端口</string>
+    <string name="remote_relay_token">共享密钥</string>
+    <string name="remote_relay_hint">与电脑上登记方的 RELAY_TOKEN 一致</string>
+    <string name="remote_relay_pick">中继（不在局域网时使用）</string>
+    <string name="remote_relay_none">不使用中继</string>
+    <string name="remote_relay_none_desc">只在能直连这台电脑时使用</string>
+    <string name="remote_delete_relay_body">删除中继“%1$s”？指向它的主机会失去公网回退。</string>
+    <string name="remote_no_relays">还没有中继。电脑不在同一局域网时，需要它做公网跳板。</string>
+</resources>

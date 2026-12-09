@@ -1,0 +1,33 @@
+# dsh-remote relay: a registry plus a splice. The phone reaches a computer that is not on its LAN.
+#
+#   RELAY_TOKEN=<shared secret>       the computer authenticates its tunnel; the phone its tickets
+#   RELAY_CONTROL_PORT=8080           the control API: JSON lines over plain TCP (NOT HTTP)
+#   RELAY_BACKEND_PORT=9443           the COMPUTER connects here (a reverse tunnel; it is behind NAT)
+#   RELAY_HOP_PORT=8443               the PHONE connects here
+#   RELAY_PUBLIC_HOST=<host or IP>    the address the phone puts in the lease
+#
+# Why the control API is not HTTP: on a mainland-China cloud a plaintext HTTP port answers with the
+# provider's ICP notice (403) instead of the application's own response, which is indistinguishable
+# from a relay failure. The same port carrying a non-HTTP protocol is not inspected.
+#
+# All three ports must be forwarded by the provider's security group: a blocked port still accepts
+# TCP and then silently drops every packet, which looks exactly like a hung relay.
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"     # control API (JSON lines)
+      - "9443:9443"     # computer's reverse tunnel
+      - "8443:8443"     # the phone's hop
+    environment:
+      RELAY_TOKEN: "${RELAY_TOKEN:?set RELAY_TOKEN in .env}"
+      RELAY_CONTROL_PORT: "8080"
+      RELAY_BACKEND_PORT: "9443"
+      RELAY_HOP_PORT: "8443"
+      RELAY_PUBLIC_HOST: "${RELAY_PUBLIC_HOST:?set RELAY_PUBLIC_HOST in .env}"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

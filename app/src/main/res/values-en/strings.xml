@@ -831,7 +831,7 @@
     <string name="prov_save">Save</string>
     <string name="prov_err_no_model">Check at least one model</string>
     <string name="prov_api">API protocol</string>
-    <string name="prov_api_hint">Chat Completions requests go to address/chat/completions; OpenAI Responses requests go to address/responses. Enter the address up to /v1.</string>
+    <string name="prov_api_hint">Chat Completions requests go to address/chat/completions; OpenAI Responses requests go to address/responses. Enter the address up to /v1. Google Vertex AI uses address/v1/publishers/provider/models/model:streamGenerateContent. For ZenMux, use https://zenmux.ai/api/vertex-ai.</string>
     <string name="prov_testing_list">Fetching the model list…</string>
     <string name="prov_testing_model">Sending a test message with %1$s…</string>
     <string name="prov_test_ok_main">Test passed: %1$s can chat and call tools. It becomes the default model when you save.</string>
@@ -926,4 +926,6 @@
     <string name="upd_res_skipped">Skipped %1$s</string>
     <string name="upd_res_failed">Check failed: %1$s</string>
     <string name="upd_view">View</string>
+    <string name="grp_desktop">Linux desktop</string>
+    <string name="grp_desktop_desc">Start and drive the Linux desktop on this phone</string>
 </resources>

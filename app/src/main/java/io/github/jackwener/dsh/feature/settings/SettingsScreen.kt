@@ -106,6 +106,7 @@ enum class SettingsSection(val label: Int, val icon: Int) {
     Extensions(R.string.set_extensions, R.drawable.dsw_cordis_plugin_outline),
     Modes(R.string.set_modes, R.drawable.dsw_agent_preset_outline),
     Usage(R.string.set_usage, R.drawable.dsw_gauge_outline), Phone(R.string.set_phone, R.drawable.dsw_shield_outline),
+    Remote(R.string.set_remote, R.drawable.dsw_monitorphone_outline),
     About(R.string.set_about, R.drawable.dsw_info_outline);
     companion object {
         /** null (blank / unknown) = the section index. 网页搜索 was folded into 能力. */
@@ -138,7 +139,7 @@ fun SettingsIndexScreen(onBack: () -> Unit, open: (Route) -> Unit, vm: SettingsV
 
 /** One settings section page; its sub-pages are opened with [open]. [onTop]: the current page (sheets show on one page only). */
 @Composable
-fun SettingsSectionScreen(section: SettingsSection, onBack: () -> Unit, open: (Route) -> Unit, onTop: Boolean = true, vm: SettingsViewModel = hiltViewModel()) =
+fun SettingsSectionScreen(section: SettingsSection, onBack: () -> Unit, open: (Route) -> Unit, onTop: Boolean = true, vm: SettingsViewModel = hiltViewModel(), remote: RemoteViewModel = hiltViewModel()) =
     SettingsPage(stringResource(section.label), onBack) {
         when (section) {
             SettingsSection.Account -> {
@@ -153,6 +154,10 @@ fun SettingsSectionScreen(section: SettingsSection, onBack: () -> Unit, open: (R
             SettingsSection.Modes -> ModesSection(vm) { open(ModeRoute(it.takeUnless { id -> id == NEW_MODE })) }
             SettingsSection.Usage -> UsageSection(vm)
             SettingsSection.Phone -> PhoneSection(vm) { open(NotifAppsRoute) }
+            SettingsSection.Remote -> {
+                val remote: RemoteViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+                RemoteSection(remote)
+            }
             SettingsSection.About -> AboutSection(vm)
         }
     }
@@ -354,6 +359,7 @@ internal fun groupLabel(g: ToolGroup) = when (g) {
     ToolGroup.Clipboard -> R.string.grp_clip to R.string.grp_clip_desc
     ToolGroup.Browser -> R.string.grp_browser to R.string.grp_browser_desc
     ToolGroup.Rules -> R.string.grp_rules to R.string.grp_rules_desc
+    ToolGroup.Desktop -> R.string.grp_desktop to R.string.grp_desktop_desc
 }
 
 @Composable

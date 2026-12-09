@@ -141,6 +141,13 @@ Shizuku 用户服务（shell uid，可选）：ShellUserService
 - 设置 `SettingsScreen`：分为账号、通用、模型服务、能力（工具组开关）、会话模式（列表 + 编辑页）、用量、手机权限（`PermissionCatalog`，各项权限用到时才申请）、关于（自检 `ReliabilityDoctor`、引擎重启、崩溃记录）。
 - 视觉对齐 dsh Web：颜色、字号、圆角取自 dsh 的 ui-theme，映射到 Material 3，不启用动态取色。见 [design-tokens.md](design-tokens.md) 和 `core/designsystem/`。
 
+## 远程主机（core/remote/）
+
+把另一台电脑上的 dsh 当作手机里的普通会话：设置 → 远程主机 里配对一台 SSH Host，抽屉"电脑会话"
+分组里打开它的会话，聊天 / 轨迹 / 审批 / 停止全部复用本地那套视图。电脑侧不需要装任何插件：
+手机用 dsh 自己的 `--profile web` 入口 + `/api` 接口（一元调用走 `/api/<ns>/<method>`，
+流走 `/api/remote.mux`），登录用 dsh 自己签发的 cookie。详见 [REMOTE.md](REMOTE.md)。
+
 ## 账号登录
 
 dsh-base 自带 DeepSeek 账号 provider（OAuth + PKCE，凭据存在 `DSH_HOME`）。`plugin-account` 补上回环回调服务器，并把账号操作暴露为 SDK 方法 `account/*` 和通知 `account.*`（契约 §2.4）。授权页在 App 内的 WebView 里打开（`PlatformWebScreen`；整个 OAuth 流程的 http(s) 跳转和弹窗都留在这个 WebView 会话里。Google 拒绝内嵌浏览器时（`disallowed_useragent`），或用户点“用浏览器登录”，改为在 Custom Tab 里从头走一遍，见契约 §2.4），回调到 `http://127.0.0.1:<port>/oauth/callback`（`network_security_config` 只对 127.0.0.1 和 localhost 允许明文）。完成页通过 `intent://…;scheme=dsh-android` 回到 App。路由优先级和 dsh 一致：配置了 API key 就用 `deepseek-official`，否则在已登录时用 `deepseek-account`。API key 用 Android Keystore 的 AES-GCM 加密，存在 `noBackupFilesDir`；`allowBackup=false`。

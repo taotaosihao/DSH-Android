@@ -1,0 +1,17 @@
+{
+  "name": "@dsh-android/linux-desktop",
+  "version": "0.1.0",
+  "description": "DSH-Android Linux desktop tools: start/stop the anlabwc session, list windows, click/type, screenshot and AT-SPI — the linux.* namespace (docs/ARLINUX.md P3).",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.js", "package.json"],
+  "engines": {
+    "dsh": "0.2.1-rc.5"
+  }
+}

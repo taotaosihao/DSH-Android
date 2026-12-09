@@ -54,6 +54,14 @@ Environment (set with `Os.setenv` before start):
 
 ### 1.1 App settings layer (third-party providers)
 
+Google 原生协议使用 `interfaceType: google-vertex-ai`（patch 23）。「ZenMux Google」预设地址为
+`https://zenmux.ai/api/vertex-ai`，预置 `google/gemini-4-hydrogen`、`google/gemini-4-carbon`、
+`google/gemini-4-argon`。请求使用 Bearer 鉴权，发送到
+`/v1/publishers/{provider}/models/{model}:streamGenerateContent?alt=sse`；模型列表使用 `/v1beta/models`。
+引擎将文本、图片输入、工具调用及工具结果转换为 Google Content，并通过 assistant `replayState`
+保存同一路由、同一模型的原始 parts（含 thoughtSignature），供后续工具轮次回传。已有 ZenMux 路由不迁移。
+
+
 Before every engine start the app writes `$DSH_HOME/android/app-layer.patch.yml` (atomically, only when the
 text changed; `core/provider/Providers.kt` `renderProfilePatch`). The engine entry passes it to dsh as a `--patch`
 overlay, the highest layer (after every bundle, the profile's `cordis.patch.yml` and `$DSH_HOME/cordis.patch.yml`).
